@@ -121,14 +121,16 @@ function compare_jars {
 				--regexp-extended \
 				--expression "s@\r?\n @@g" \
 				--null-data | \
-			grep --word-regexp "${property}")
+			grep --word-regexp "${property}" | \
+			sed --expression "/^Import-Package:/s@;version=\"[0-9.]*\"@@g")
 		local value2=$( \
 			unzip -p "${jar2}" "${packaged_file}" | \
 			sed \
 				--regexp-extended \
 				--expression "s@\r?\n @@g" \
 				--null-data | \
-			grep --word-regexp "${property}")
+			grep --word-regexp "${property}" | \
+			sed --expression "/^Import-Package:/s@;version=\"[0-9.]*\"@@g")
 
 		if [ "${value1}" == "${value2}" ]
 		then
