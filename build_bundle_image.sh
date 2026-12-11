@@ -171,7 +171,7 @@ function check_usage {
 function download_trial_license {
 	rm --force --recursive "${TEMP_DIR}/liferay/data/license"
 
-	if ! ./download_trial_license.sh "${TEMP_DIR}/liferay" "$(date "${CURRENT_DATE}" "+%s000")" "$(get_product_name "${LIFERAY_DOCKER_RELEASE_VERSION}")"
+	if ! ./download_trial_license.sh "${TEMP_DIR}/liferay" "$(date "${CURRENT_DATE}" "+%s000")" "$(get_product_name "${LIFERAY_DOCKER_RELEASE_VERSION}")" "$(get_trial_license_product_version "${LIFERAY_DOCKER_RELEASE_VERSION}")"
 	then
 		exit 4
 	fi
@@ -234,6 +234,20 @@ function get_latest_tomcat_version {
 	rm --force "app.server.properties"
 
 	echo "${latest_tomcat_version}"
+}
+
+function get_trial_license_product_version {
+	set_actual_product_version "${1}"
+
+	if is_quarterly_release "${1}" &&
+	   is_early_product_version_than "2026.q1.0-lts"
+	then
+		echo "7.4"
+
+		return
+	fi
+
+	get_product_group_version "${1}"
 }
 
 function install_fix_pack {
