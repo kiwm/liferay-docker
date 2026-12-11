@@ -236,6 +236,20 @@ function get_latest_tomcat_version {
 	echo "${latest_tomcat_version}"
 }
 
+function get_trial_license_product_version {
+	set_actual_product_version "${1}"
+
+	if is_quarterly_release "${1}" &&
+	   is_early_product_version_than "2026.q1.0-lts"
+	then
+		echo "7.4"
+
+		return
+	fi
+
+	get_product_group_version "${1}"
+}
+
 function install_fix_pack {
 	if [ -n "${LIFERAY_DOCKER_FIX_PACK_URL}" ]
 	then
