@@ -6,7 +6,7 @@ source ./_liferay_common.sh
 source ./_release_common.sh
 
 function build_docker_image {
-	if [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL%}" == */snapshot-* ]]
+	if [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL}" == */snapshot-* ]]
 	then
 		DOCKER_IMAGE_NAME="${DOCKER_IMAGE_NAME}-snapshot"
 	fi
@@ -26,29 +26,16 @@ function build_docker_image {
 		release_version=$(echo "${release_version}" | sed --expression "s/\.[^.]*$//")
 	fi
 
-	if [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL}" == *files.liferay.com/* ]] && [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL%}" != */snapshot-* ]]
-	then
-		local file_name_release_version=${LIFERAY_DOCKER_RELEASE_FILE_URL#*tomcat-}
+	local service_pack_name=$(get_service_pack_name "${LIFERAY_DOCKER_RELEASE_FILE_URL}")
 
-		file_name_release_version=$(echo "${file_name_release_version}" | sed --expression "s/\.[^.]*$//")
-		file_name_release_version=${file_name_release_version%-*}
-
-		if [[ "${file_name_release_version}" == *-slim ]]
-		then
-			file_name_release_version=${file_name_release_version%-slim}
-		fi
-
-		local service_pack_name=${file_name_release_version##*-}
-	fi
-
-	if [[ "${service_pack_name}" == sp* ]]
+	if [ -n "${service_pack_name}" ]
 	then
 		release_version="${release_version}-${service_pack_name}"
 	fi
 
 	LABEL_VERSION=${release_version}
 
-	if [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL%}" == */snapshot-* ]]
+	if [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL}" == */snapshot-* ]]
 	then
 		local release_branch=$(dirname "${LIFERAY_DOCKER_RELEASE_FILE_URL}")
 
@@ -91,7 +78,7 @@ function build_docker_image {
 		if is_weekly_cms_release
 		then
 			DOCKER_IMAGE_TAGS+=("${LIFERAY_DOCKER_REPOSITORY}/${DOCKER_IMAGE_NAME}:cms-weekly")
-		elif [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL%}" == */snapshot-* ]]
+		elif [[ "${LIFERAY_DOCKER_RELEASE_FILE_URL}" == */snapshot-* ]]
 		then
 			DOCKER_IMAGE_TAGS+=("${LIFERAY_DOCKER_REPOSITORY}/${DOCKER_IMAGE_NAME}:${release_branch}-${release_version_single}-${release_hash}")
 			DOCKER_IMAGE_TAGS+=("${LIFERAY_DOCKER_REPOSITORY}/${DOCKER_IMAGE_NAME}:${release_branch}-$(date "${CURRENT_DATE}" "+%Y%m%d")")
@@ -128,14 +115,14 @@ function build_docker_image {
 	fi
 
 	docker build \
-		--build-arg LABEL_BUILD_DATE=$(date "${CURRENT_DATE}" "+%Y-%m-%dT%H:%M:%SZ") \
+		--build-arg LABEL_BUILD_DATE="$(date "${CURRENT_DATE}" "+%Y-%m-%dT%H:%M:%SZ")" \
 		--build-arg LABEL_LIFERAY_PATCHING_TOOL_VERSION="${LIFERAY_DOCKER_TEST_PATCHING_TOOL_VERSION}" \
 		--build-arg LABEL_LIFERAY_RELEASE_VERSION="${LIFERAY_DOCKER_RELEASE_VERSION}" \
 		--build-arg LABEL_LIFERAY_SLIM="${LIFERAY_DOCKER_SLIM}" \
-		--build-arg LABEL_LIFERAY_TOMCAT_VERSION=$(get_tomcat_version "${TEMP_DIR}/liferay") \
+		--build-arg LABEL_LIFERAY_TOMCAT_VERSION="$(get_tomcat_version "${TEMP_DIR}/liferay")" \
 		--build-arg LABEL_LIFERAY_VCS_REF="${LIFERAY_VCS_REF}" \
 		--build-arg LABEL_NAME="${DOCKER_LABEL_NAME}" \
-		--build-arg LABEL_VCS_REF=$(git rev-parse HEAD) \
+		--build-arg LABEL_VCS_REF="$(git rev-parse HEAD)" \
 		--build-arg LABEL_VCS_URL="https://github.com/liferay/liferay-docker" \
 		--build-arg LABEL_VERSION="${LABEL_VERSION}" \
 		--build-arg LIFERAY_IMAGEMAGICK_PERIOD_ENABLED="${LIFERAY_IMAGEMAGICK_PERIOD_ENABLED}" \
@@ -234,6 +221,26 @@ function get_latest_tomcat_version {
 	rm --force "app.server.properties"
 
 	echo "${latest_tomcat_version}"
+}
+
+function get_service_pack_name {
+	if [[ ("${1}" == *files.liferay.com/*) ||
+		  ("${1}" == *releases-cdn.liferay.com/*) ]] &&
+	   [[ "${1}" != */snapshot-* ]]
+	then
+		local file_name_release_version=${1#*tomcat-}
+
+		file_name_release_version=$(echo "${file_name_release_version}" | sed --expression "s/\.[^.]*$//")
+		file_name_release_version=${file_name_release_version%-*}
+		file_name_release_version=$(echo "${file_name_release_version}" | sed --expression "s/-slim$//")
+
+		local service_pack_name=${file_name_release_version##*-}
+
+		if [[ "${service_pack_name}" == sp* ]]
+		then
+			echo "${service_pack_name}"
+		fi
+	fi
 }
 
 function get_trial_license_product_version {
@@ -366,7 +373,7 @@ function prepare_temp_directory {
 
 	if [[ "${RELEASE_FILE_NAME}" == *.7z ]]
 	then
-		7z x -O"${TEMP_DIR}" "${download_dir}/${RELEASE_FILE_NAME}" || exit 3
+		7z x "-O${TEMP_DIR}" "${download_dir}/${RELEASE_FILE_NAME}" || exit 3
 	else
 		unzip \
 			-d "${TEMP_DIR}" \
@@ -479,14 +486,14 @@ function push_docker_image {
 			"${TEMP_DIR}/Dockerfile"
 
 		docker buildx build \
-			--build-arg LABEL_BUILD_DATE=$(date "${CURRENT_DATE}" "+%Y-%m-%dT%H:%M:%SZ") \
+			--build-arg LABEL_BUILD_DATE="$(date "${CURRENT_DATE}" "+%Y-%m-%dT%H:%M:%SZ")" \
 			--build-arg LABEL_LIFERAY_PATCHING_TOOL_VERSION="${LIFERAY_DOCKER_TEST_PATCHING_TOOL_VERSION}" \
 			--build-arg LABEL_LIFERAY_RELEASE_VERSION="${LIFERAY_DOCKER_RELEASE_VERSION}" \
 			--build-arg LABEL_LIFERAY_SLIM="${LIFERAY_DOCKER_SLIM}" \
-			--build-arg LABEL_LIFERAY_TOMCAT_VERSION=$(get_tomcat_version "${TEMP_DIR}/liferay") \
+			--build-arg LABEL_LIFERAY_TOMCAT_VERSION="$(get_tomcat_version "${TEMP_DIR}/liferay")" \
 			--build-arg LABEL_LIFERAY_VCS_REF="${LIFERAY_VCS_REF}" \
 			--build-arg LABEL_NAME="${DOCKER_LABEL_NAME}" \
-			--build-arg LABEL_VCS_REF=$(git rev-parse HEAD) \
+			--build-arg LABEL_VCS_REF="$(git rev-parse HEAD)" \
 			--build-arg LABEL_VCS_URL="https://github.com/liferay/liferay-docker" \
 			--build-arg LABEL_VERSION="${LABEL_VERSION}" \
 			--build-arg LIFERAY_IMAGEMAGICK_PERIOD_ENABLED="${LIFERAY_IMAGEMAGICK_PERIOD_ENABLED}" \
