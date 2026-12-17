@@ -251,6 +251,8 @@ function _test_release_gold_test_boms {
 	JAVA_HOME=${_CURRENT_JAVA_HOME}
 	JAVA_OPTS=${_CURRENT_JAVA_OPTS}
 	PATH=${_CURRENT_PATH}
+
+	unset JDK_JAVA_OPTIONS
 }
 
 main "${@}"
