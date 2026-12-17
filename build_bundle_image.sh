@@ -118,10 +118,7 @@ function build_docker_image {
 
 	LIFERAY_IMAGEMAGICK_PERIOD_ENABLED="false"
 
-	set_actual_product_version "${LIFERAY_DOCKER_RELEASE_VERSION}"
-
-	if is_early_product_version_than "2025.q2.9" ||
-	   is_early_product_version_than "7.4.13-u138"
+	if has_optional_packages "${LIFERAY_DOCKER_RELEASE_VERSION}"
 	then
 		LIFERAY_IMAGEMAGICK_PERIOD_ENABLED="true"
 		OPTIONAL_PACKAGES="gifsicle imagemagick"
@@ -248,6 +245,19 @@ function get_trial_license_product_version {
 	fi
 
 	get_product_group_version "${1}"
+}
+
+function has_optional_packages {
+	set_actual_product_version "${1}"
+
+	if is_early_product_version_than "2025.q2.9" ||
+	   is_early_product_version_than "7.4.13-u138" ||
+	   is_7_3_or_early_release "${1}"
+	then
+		return 0
+	fi
+
+	return 1
 }
 
 function install_fix_pack {
@@ -555,7 +565,7 @@ function set_parent_image {
 			--expression "s/FROM liferay-jdk21/FROM liferay-jdk11/g" \
 			--in-place \
 			"${TEMP_DIR}/Dockerfile"
-	elif [[ "$(get_product_group_version "${LIFERAY_DOCKER_RELEASE_VERSION}" | tr --delete '.')" -le 73 ]]
+	elif is_7_3_or_early_release "${LIFERAY_DOCKER_RELEASE_VERSION}"
 	then
 		sed \
 			--expression "s/liferay\/jdk21:latest AS liferay-jdk21/liferay\/jdk11-jdk8:latest AS liferay-jdk11-jdk8/g" \
