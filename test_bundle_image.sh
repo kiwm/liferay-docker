@@ -41,11 +41,7 @@ function clean_up_test_directory {
 function generate_thread_dump {
 	if [[ "${TEST_RESULT}" -gt 0 ]]
 	then
-		docker exec \
-			--interactive \
-			--tty \
-			"${CONTAINER_ID}" \
-			/usr/local/bin/generate_thread_dump.sh
+		docker exec "${CONTAINER_ID}" /usr/local/bin/generate_thread_dump.sh
 
 		docker cp "${CONTAINER_ID}:/opt/liferay/data/sre/thread_dumps" "${PWD}/${LIFERAY_DOCKER_LOGS_DIR}"
 	fi
@@ -226,15 +222,13 @@ function test_docker_image_fix_pack_installed {
 	if [ -n "${LIFERAY_DOCKER_TEST_INSTALLED_PATCHES}" ]
 	then
 		local correct_fix_pack=$(echo "${LIFERAY_DOCKER_TEST_INSTALLED_PATCHES}" | tr --delete '[:space:]')
-		local output=$( \
-			docker exec \
-				--interactive \
-				--tty \
-				"${CONTAINER_ID}" \
-				/opt/liferay/patching-tool/patching-tool.sh info | \
-			grep "Currently installed patches:")
 
-		local installed_fix_pack=$(echo "${output##*: }" | tr --delete '[:space:]')
+		local output=$(docker exec "${CONTAINER_ID}" /opt/liferay/patching-tool/patching-tool.sh info | grep "Currently installed patches:")
+
+		local installed_fix_pack=$( \
+			echo "${output}" | \
+			awk -F ": " '{print $NF}' | \
+			tr --delete '[:space:]')
 
 		if [ "${correct_fix_pack}" == "${installed_fix_pack}" ]
 		then

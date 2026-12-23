@@ -443,7 +443,7 @@ function function_name {
 
 ## Pipelines
 
-- Break a pipeline of three or more commands (two or more `|`) across lines, ending each line with `| \` and indenting the continuation by one tab. A two-command pipeline (a single `|`) stays on one line unless one of its commands must be broken across lines, and then that command starts on a line of its own after `| \`, as `update_portal_repository` in `release/_git.sh` does with `echo "${LIFERAY_RELEASE_GIT_REF}" | \` above a broken `grep`.
+- Break a pipeline of three or more commands (two or more `|`) across lines, ending each line with `| \` and indenting the continuation by one tab (or keeping it at the first command's indent when that command is itself broken across lines; see below). A two-command pipeline (a single `|`) stays on one line unless one of its commands must be broken across lines, and then that command starts on a line of its own after `| \`, as `update_portal_repository` in `release/_git.sh` does with `echo "${LIFERAY_RELEASE_GIT_REF}" | \` above a broken `grep`.
 
 ```bash
 git log "tags/${ga_version}..HEAD" --pretty="%s %H" | \
@@ -456,7 +456,21 @@ git log "tags/${ga_version}..HEAD" --pretty="%s %H" | \
 		--serial > "${_BUILD_DIR}/release/release-notes.txt"
 ```
 
-- When the last stage of a broken pipeline is a compound command (`while`, `for`, `until`, `if`), it takes the continuation indent like any other stage, and its `do`/`done` (or `then`/`fi`) and its body follow that stage's own indentation, not the indentation of the statement that opened the pipeline. Keeping `do` and `done` aligned with the compound command they belong to is what the [Control Flow](#control-flow) rule already requires; the pipeline continuation only changes the column they all sit at.
+- When the first command of a pipeline is itself broken across lines, align every following stage with that command instead of indenting it one more tab, the same way the stages of a pipeline inside `$( ... )` align with its first stage. The broken command's arguments already sit one tab deeper, so a following stage at that depth would read as one more argument.
+
+```bash
+ss \
+	--listening \
+	--numeric \
+	--processes \
+	--tcp \
+	"sport = :8080" | \
+grep --only-matching "pid=[0-9]*" | \
+head --lines=1 | \
+cut --delimiter="=" --fields=2
+```
+
+- When the last stage of a broken pipeline is a compound command (`while`, `for`, `until`, `if`), it takes the same indent as any other stage, and its `do`/`done` (or `then`/`fi`) and its body follow that stage's own indentation, not the indentation of the statement that opened the pipeline. Keeping `do` and `done` aligned with the compound command they belong to is what the [Control Flow](#control-flow) rule already requires; the pipeline continuation only changes the column they all sit at.
 
 ```bash
 find "${dir}" -type f -print0 2> /dev/null | \
@@ -467,7 +481,7 @@ find "${dir}" -type f -print0 2> /dev/null | \
 	done
 ```
 
-- Break a command across lines when it takes three or more flags, or when it exceeds eighty columns (counting a tab as four columns) and carries at least two flags to spread across the lines. To break it, put one argument per line, indent the continuation one tab, and place the positionals last. An option and its value count as one flag (`--max-time 300`); positionals count toward neither threshold (`sed --expression "..." --in-place file`). The exception is a command whose syntax pins a positional first, such as `find` (`find "${dir}" -name "*.sh" -type f`). The break applies everywhere, including inside an `if` / `if !` condition and on a stage of a broken pipeline. A redirection (`> file`, `>> file`, `< file`, `&> /dev/null`) is not an argument and never counts as a flag, but it does count toward the eighty columns; when the command is broken, the redirection stays at the end of the command's last line (`"${file}" > /dev/null`), never on a line of its own. A command that meets neither condition stays on one line (`rm --force --recursive`, `grep --extended-regexp --quiet`). Leave a line as it is when breaking cannot bring it under eighty columns, which happens when a single argument is itself longer than the limit.
+- Break a command across lines when it takes three or more flags, or when it exceeds eighty columns (counting a tab as four columns) and carries at least two flags to spread across the lines. To break it, put one argument per line, indent the continuation one tab, and place the positionals last. An option and its value count as one flag (`--max-time 300`); positionals count toward neither threshold (`sed --expression "..." --in-place file`). The exception is a command whose syntax pins a positional first, such as `find` (`find "${dir}" -name "*.sh" -type f`). The break applies everywhere, including inside an `if` / `if !` condition and on a stage of a broken pipeline. A redirection (`> file`, `>> file`, `< file`, `&> /dev/null`) is not an argument and never counts as a flag, but it does count toward the eighty columns; when the command is broken, the redirection stays at the end of the command's last line (`"${file}" > /dev/null`), never on a line of its own. A command that meets neither condition stays on one line (`rm --force --recursive`, `grep --extended-regexp --quiet`). Leave a line as it is when breaking cannot bring it under eighty columns, which happens when a single argument is itself longer than the limit. Never break a `$( ... )` used as a test operand (`[ "$(...)" ... ]`, `[[ "$(...)" ... ]]`): keep it on one line, however many flags or pipeline stages it has and however long the line gets. A condition reads as a whole, and breaking the command there would strand the rest of the test (`)" -eq 0 ]]`) at the end of the broken lines and, on a multiline condition, split the alignment that the [Control Flow](#control-flow) rule sets up.
 
 ```bash
 curl \
