@@ -120,8 +120,6 @@ function main {
 		return
 	fi
 
-	lc_time_run tag_release
-
 	promote_boms xanadu
 
 	lc_time_run generate_releases_json
